@@ -55,6 +55,15 @@ jobs:
       run: |
         python -m unittest discover
 
+  # Security scan with a gate: critical or high findings stop the deploy
+  codeql:
+    name: CodeQL security gate
+    uses: ./.github/workflows/codeql-analysis.yml
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
   # # Build and push the Docker image
   # push_to_registry:
   #   name: Build and push Docker image to Docker Hub
@@ -97,7 +106,7 @@ jobs:
   # Deploy to staging, then check the running app
   deploy_staging:
     name: Deploy to staging and smoke test
-    needs: build
+    needs: [build, codeql]
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
