@@ -67,5 +67,30 @@ class BasicTests(unittest.TestCase):
         self.assertEqual(body['status'], 'unhealthy')
         self.assertEqual(body['database'], 'down')
 
+    def test_menu_empty_error_message(self):
+        response = self.app.get('/menu')
+        body = json.loads(response.data)
+        self.assertEqual(body['error'], 'Sorry, the service is not available today.')
+
+    def test_menu_returns_first_item(self):
+        db.session.add(Menu(name="first"))
+        db.session.add(Menu(name="second"))
+        db.session.commit()
+        response = self.app.get('/menu')
+        body = json.loads(response.data)
+        self.assertEqual(body['today_special'], 'first')
+
+    def test_unknown_page_returns_404(self):
+        response = self.app.get('/does-not-exist')
+        self.assertEqual(response.status_code, 404)
+
+    def test_post_not_allowed(self):
+        response = self.app.post('/')
+        self.assertEqual(response.status_code, 405)
+
+    def test_menu_repr(self):
+        self.assertEqual(repr(Menu(name="Soup")), '<Menu Soup>')
+
+
 if __name__ == "__main__":
     unittest.main()
