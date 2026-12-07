@@ -2,6 +2,9 @@ from flask import json, jsonify
 from app import app
 from app import db
 from app.models import Menu
+from sqlalchemy.exc import SQLAlchemyError
+
+APP_VERSION = '1.0.0'
 
 @app.route('/')
 def home():
@@ -17,3 +20,14 @@ def menu():
         body = { "error": "Sorry, the service is not available today." }
         status = 404
     return jsonify(body), status
+
+
+@app.route('/health')
+def health():
+    try:
+        db.session.execute('SELECT 1')
+    except SQLAlchemyError:
+        body = {"status": "unhealthy", "database": "down", "version": APP_VERSION}
+        return jsonify(body), 503
+    body = {"status": "healthy", "database": "up", "version": APP_VERSION}
+    return jsonify(body), 200
