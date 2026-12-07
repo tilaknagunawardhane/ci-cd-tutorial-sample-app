@@ -1,6 +1,6 @@
 # Based on: https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-python
 # and: https://docs.github.com/en/actions/use-cases-and-examples/publishing-packages/publishing-docker-images
-name: Lint the code, run tests, build and push Docker image
+name: Lint, test, and verify the Docker image
 
 on:
   push:
@@ -51,29 +51,32 @@ jobs:
         # exit-zero treats all errors as warnings. The GitHub editor is 127 chars wide
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
 
+    - name: Check Python dependency compatibility
+      run: python -m pip check
+
     - name: Test with unittest
       run: |
-        python -m unittest discover
+        python -m unittest discover -v
 
-  # Build and push the Docker image
-  push_to_registry:
-    name: Build and push Docker image to Docker Hub
-    # Only run after the tests pass...
+  docker_tests:
+    name: Test the Docker container
     needs: build
-    # ...and only when a release is published or edited
-    
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
 
-      - name: Build and test the Docker image
+      - name: Build and start the Docker image
         run: |
           docker build -t sample-app:ci .
           docker run -d --name sample-app-ci -p 127.0.0.1:8000:8000 sample-app:ci
-          trap 'docker logs sample-app-ci; docker rm -f sample-app-ci' EXIT
+
+      - name: Smoke-test the health endpoint
+        run: |
           for attempt in {1..15}; do
-            if curl --fail --silent --show-error --max-time 3 http://127.0.0.1:8000/; then
+            if body=$(curl --fail --silent --show-error --max-time 3 http://127.0.0.1:8000/); then
+              printf '%s\n' "$body"
+              jq -e '.status == "ok"' <<< "$body"
               exit 0
             fi
             sleep 2
@@ -81,3 +84,26 @@ jobs:
 
           docker inspect --format '{{json .State}}' sample-app-ci
           exit 1
+
+      - name: Integration-test the menu API and database
+        run: |
+          status=$(curl --silent --show-error --max-time 5 \
+            --output menu-empty.json --write-out '%{http_code}' http://127.0.0.1:8000/menu)
+          echo "Empty menu returned HTTP $status (expected 404)"
+          test "$status" = 404
+          jq -e '.error == "Sorry, the service is not available today."' menu-empty.json
+
+          docker exec sample-app-ci python3 seed.py
+          status=$(curl --silent --show-error --max-time 5 \
+            --output menu-seeded.json --write-out '%{http_code}' http://127.0.0.1:8000/menu)
+          echo "Seeded menu returned HTTP $status (expected 200)"
+          test "$status" = 200
+          jq -e '.today_special == "Baked potatoes"' menu-seeded.json
+
+      - name: Print container logs and clean up
+        if: always()
+        run: |
+          if docker inspect sample-app-ci >/dev/null 2>&1; then
+            docker logs sample-app-ci
+            docker rm -f sample-app-ci
+          fi
