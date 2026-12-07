@@ -67,5 +67,12 @@ class BasicTests(unittest.TestCase):
         self.assertEqual(body['status'], 'unhealthy')
         self.assertEqual(body['database'], 'down')
 
+    def test_health_reports_commit(self):
+        os.environ['RENDER_GIT_COMMIT'] = 'abc123'
+        self.addCleanup(os.environ.pop, 'RENDER_GIT_COMMIT')
+        response = self.app.get('/health')
+        body = json.loads(response.data)
+        self.assertEqual(body['commit'], 'abc123')
+
 if __name__ == "__main__":
     unittest.main()

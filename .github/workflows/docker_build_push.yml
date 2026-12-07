@@ -93,3 +93,35 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  # Deploy to staging, then check the running app
+  deploy_staging:
+    name: Deploy to staging and smoke test
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: curl --fail --silent --show-error "$DEPLOY_HOOK&ref=$GITHUB_SHA"
+
+      - name: Wait until staging runs this commit
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: |
+          for attempt in $(seq 1 60); do
+            body=$(curl --fail --silent --max-time 30 "$STAGING_URL/health" || true)
+            echo "Attempt $attempt: $body"
+            if echo "$body" | grep -q "$GITHUB_SHA"; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Staging did not start running $GITHUB_SHA in time"
+          exit 1
+
+      - name: Smoke test the menu
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: curl --fail --silent --show-error "$STAGING_URL/menu" | grep "today_special"
