@@ -1,3 +1,4 @@
+import os
 from flask import json, jsonify
 from app import app
 from app import db
@@ -24,10 +25,11 @@ def menu():
 
 @app.route('/health')
 def health():
+    body = {"status": "healthy", "database": "up", "version": APP_VERSION,
+            "commit": os.environ.get('RENDER_GIT_COMMIT', 'unknown')}
     try:
         db.session.execute('SELECT 1')
     except SQLAlchemyError:
-        body = {"status": "unhealthy", "database": "down", "version": APP_VERSION}
+        body.update(status="unhealthy", database="down")
         return jsonify(body), 503
-    body = {"status": "healthy", "database": "up", "version": APP_VERSION}
     return jsonify(body), 200
