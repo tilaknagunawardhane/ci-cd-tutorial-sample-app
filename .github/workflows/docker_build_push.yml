@@ -56,6 +56,14 @@ jobs:
       run: |
         python -m unittest discover
 
+    - name: Build and smoke-test Docker image
+      run: |
+        docker build -t sample-app:ci .
+        docker run -d --name sample-app-ci -p 127.0.0.1:8000:8000 sample-app:ci
+        trap 'docker logs sample-app-ci; docker rm -f sample-app-ci' EXIT
+        curl --fail --retry 15 --retry-connrefused --retry-delay 2 \
+          http://127.0.0.1:8000/
+
   # Build and push the Docker image
   push_to_registry:
     name: Build and push Docker image to Docker Hub
