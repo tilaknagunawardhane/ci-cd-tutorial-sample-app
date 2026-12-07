@@ -5,7 +5,7 @@ from app import db
 from app.models import Menu
 from sqlalchemy.exc import SQLAlchemyError
 
-APP_VERSION = '1.0.0'
+APP_VERSION = '1.0.1'
 
 @app.route('/')
 def home():
