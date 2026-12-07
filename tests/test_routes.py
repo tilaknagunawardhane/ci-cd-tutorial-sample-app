@@ -60,5 +60,29 @@ class BasicTests(unittest.TestCase):
         self.assertTrue('today_special' in body)
         self.assertEqual(body['today_special'], test_name)
 
+    def test_health_ok(self):
+        response = self.app.get('/health')
+        self.assertEqual(response.status_code, 200)
+        body = json.loads(response.data)
+        self.assertEqual(body['status'], 'healthy')
+        self.assertEqual(body['database'], 'up')
+        self.assertEqual(body['version'], '1.0.0')
+
+    def test_health_database_down(self):
+        # point the app at a database that cannot be opened
+        app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:////no/such/folder/app.db'
+        response = self.app.get('/health')
+        self.assertEqual(response.status_code, 503)
+        body = json.loads(response.data)
+        self.assertEqual(body['status'], 'unhealthy')
+        self.assertEqual(body['database'], 'down')
+
+    def test_health_reports_commit(self):
+        os.environ['RENDER_GIT_COMMIT'] = 'abc123'
+        self.addCleanup(os.environ.pop, 'RENDER_GIT_COMMIT')
+        response = self.app.get('/health')
+        body = json.loads(response.data)
+        self.assertEqual(body['commit'], 'abc123')
+
 if __name__ == "__main__":
     unittest.main()

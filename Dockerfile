@@ -17,4 +17,6 @@ ENV LANG="C.UTF-8"
 
 EXPOSE 8000/tcp
 
-CMD ["/bin/sh", "-c", "flask db upgrade && gunicorn app:app -b 0.0.0.0:8000"]
+ENV FLASK_APP=bootstrap.py
+
+CMD ["/bin/sh", "-c", "flask db upgrade && python3 seed.py && gunicorn app:app -b 0.0.0.0:${PORT:-8000}"]
