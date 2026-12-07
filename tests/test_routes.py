@@ -9,6 +9,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), os.par
 
 from app import app, db
 from app.models import Menu
+from seed import Seeder
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 TEST_DB = os.path.join(BASE_DIR, 'test.db')
@@ -37,6 +38,15 @@ class BasicTests(unittest.TestCase):
     def test_menu_empty(self):
         response = self.app.get('/menu', follow_redirects=True)
         self.assertEqual(response.status_code, 404)
+
+    def test_seed_can_run_twice_without_duplicating_menu_items(self):
+        with app.app_context():
+            seeder = Seeder()
+            seeder.populate_database()
+            seeder.populate_database()
+
+            self.assertEqual(Menu.query.count(), 1)
+            self.assertEqual(Menu.query.one().name, "Baked potatoes")
 
     def test_menu_item(self):
         test_name = "test"

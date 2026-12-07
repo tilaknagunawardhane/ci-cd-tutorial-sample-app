@@ -54,9 +54,11 @@ jobs:
     - name: Check Python dependency compatibility
       run: python -m pip check
 
-    - name: Test with unittest
-      run: |
-        python -m unittest discover -v
+    - name: Run unit tests
+      run: python -m unittest -v tests.test_unit
+
+    - name: Run Flask and SQLite integration tests
+      run: python -m unittest -v tests.test_routes
 
   docker_tests:
     name: Test the Docker container
@@ -99,6 +101,11 @@ jobs:
           echo "Seeded menu returned HTTP $status (expected 200)"
           test "$status" = 200
           jq -e '.today_special == "Baked potatoes"' menu-seeded.json
+
+      - name: Run HTTP acceptance tests
+        env:
+          APP_BASE_URL: http://127.0.0.1:8000
+        run: python3 -m unittest -v tests.acceptance
 
       - name: Print container logs and clean up
         if: always()
