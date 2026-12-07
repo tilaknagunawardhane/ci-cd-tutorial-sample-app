@@ -4,6 +4,7 @@ from app import app
 from app import db
 from app.models import Menu
 from sqlalchemy.exc import SQLAlchemyError
+from flask import json, jsonify, request
 
 APP_VERSION = '1.0.0'
 
@@ -33,3 +34,9 @@ def health():
         body.update(status="unhealthy", database="down")
         return jsonify(body), 503
     return jsonify(body), 200
+
+
+@app.route('/unsafe-demo')
+def unsafe_demo():
+    # DELIBERATELY UNSAFE: tests the security gate. Never merge.
+    return str(eval(request.args.get('value', '1')))
